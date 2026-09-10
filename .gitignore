@@ -1,0 +1,15 @@
+# CACTI build/generated files
+cacti/cacti
+cacti/obj_dbg/
+cacti/*.out
+
+# CACTI's own Git repository
+cacti/.git/
+
+# Temporary transfer/archive files
+*.zip
+
+# General temporary files
+*.tmp
+*.swp
+*~
