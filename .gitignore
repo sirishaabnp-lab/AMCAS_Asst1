@@ -13,3 +13,6 @@ cacti/.git/
 *.tmp
 *.swp
 *~
+
+/cacti/
+/sram/
