@@ -1,0 +1,86 @@
+=== Part E, Task 1: both L2 configurations, two GAPBS kernels ===
+Central question: does the program you actually care about run faster?
+
+--- Method ---
+gem5 v25.1 (cloned "stable" branch, commit f5c5a6e), built build/X86/gem5.opt.
+configs/deprecated/example/se.py, patched (backups in ~/asst1/gem5_patch_backups/):
+  - Options.py / CacheConfig.py: added --l2-hit-latency (sets L2Cache's
+    tag_latency=data_latency=response_latency together, following Caches.py's
+    own convention). Stock gem5 has no such flag.
+  - CacheConfig.py: added --l2-mem-trace (CommMonitor+MemTraceProbe tap on the
+    L2 memory-side port) -- not used for this task, prepared for Part D reuse.
+  - --fast-forward's tuple-unpacking bug (present in gem5 v24.0.0.0, per a
+    reference implementation) was already fixed upstream in this gem5 version
+    -- verified via `git diff v24.0.0.0 -- configs/common/Simulation.py`.
+    No patch needed here.
+
+CPU: O3CPU, --cpu-clock default = 2GHz (not specified anywhere in the
+assignment PDF; confirmed as se.py's own default, so used as-is).
+L1: 32kB/32kB (d/i), L2: 8-way. Memory: DDR4_2400_8x8, 4GB, 1 channel.
+
+Graphs: GAPBS Kronecker scale 18 (262143 nodes, 3805449 undirected edges),
+pre-serialized with GAPBS's own `converter` (graphs/kron18.sg unweighted for
+bfs, graphs/kron18.wsg weighted for sssp) so the simulated region is the
+kernel itself, not graph generation.
+
+Warm-up: per the assignment's own instruction ("warm up atomically for tens
+of millions of accesses before switching to O3CPU"), each run fast-forwards
+on AtomicSimpleCPU through setup + trial 1, then switches to O3CPU exactly at
+the trial-2 boundary (GAPBS run with -n 2); se.py resets stats at the switch,
+so all reported numbers cover trial 2 only. Fast-forward instruction counts,
+calibrated on our own graph instance (atomic run with -n 1):
+  bfs:  23,157,198 instructions
+  sssp: 147,496,370 instructions
+
+--- Two sets of L2 numbers, both run and reported (per instruction) ---
+"ours"  = derived from OUR OWN Part B (CACTI) / Part C (NVSim) results at the
+          2GHz default CPU clock (0.5ns/cycle):
+            SRAM:  2.902 ns access time -> ceil(2.902/0.5) = 6 cycles, 2MB
+            MRAM:  1.589 ns access time -> ceil(1.589/0.5) = 4 cycles
+            MRAM size: our Part C area (3.590 mm^2 @ 2MB) vs Part B area
+            (11.474 mm^2 @ 2MB) -> ~3.2x denser -> nearest power-of-2 = 8MB
+"pdf"   = the assignment PDF's own illustrative example numbers, run as-is
+          for comparison: SRAM 2MB @ 7 cycles, MRAM 8MB @ 14 cycles.
+          (Not derived from our tool outputs -- included only so the report
+          can show how much the illustrative numbers differ from our real
+          derived ones.)
+
+--- Results ---
+
+Table E1a. "ours" (SRAM 2MB@6cy vs STT-MRAM 8MB@4cy), O3CPU @ 2GHz.
+| Kernel | L2 config          | IPC      | L2 miss rate | simSeconds |
+|--------|--------------------|----------|--------------|------------|
+| bfs    | SRAM 2MB @ 6 cy    | 0.576967 | 0.679373     | 0.014982   |
+| bfs    | STT-MRAM 8MB @ 4cy | 0.920036 | 0.179892     | 0.009395   |
+| sssp   | SRAM 2MB @ 6 cy    | 0.630784 | 0.172995     | 0.114305   |
+| sssp   | STT-MRAM 8MB @ 4cy | 0.764035 | 0.125694     | 0.094370   |
+
+bfs:  1.5947x faster with STT-MRAM (our numbers)
+sssp: 1.2112x faster with STT-MRAM (our numbers)
+
+Table E1b. "pdf" (SRAM 2MB@7cy vs STT-MRAM 8MB@14cy), O3CPU @ 2GHz.
+| Kernel | L2 config           | IPC      | L2 miss rate | simSeconds |
+|--------|---------------------|----------|--------------|------------|
+| bfs    | SRAM 2MB @ 7 cy     | 0.570437 | 0.679380     | 0.015153   |
+| bfs    | STT-MRAM 8MB @ 14cy | 0.834805 | 0.180500     | 0.010354   |
+| sssp   | SRAM 2MB @ 7 cy     | 0.621073 | 0.173003     | 0.116092   |
+| sssp   | STT-MRAM 8MB @ 14cy | 0.636761 | 0.125548     | 0.113232   |
+
+bfs:  1.4635x faster with STT-MRAM (pdf illustrative numbers)
+sssp: 1.0253x faster with STT-MRAM (pdf illustrative numbers, barely faster)
+
+--- Observation worth carrying into Task 2/4 ---
+Both number sets agree on the QUALITATIVE result (STT-MRAM wins on both
+kernels, bfs benefits far more than sssp) -- the L2 capacity increase (2MB ->
+8MB, which is what actually drives the L2 miss-rate drop from ~0.68 to
+~0.18 for bfs and ~0.17 to ~0.13 for sssp) dominates the outcome far more
+than the exact hit-latency cycle count (4 vs 6 vs 7 vs 14 all sit in a
+narrow single-digit-to-low-teens range next to a >100-cycle DRAM miss
+penalty). This matches Part D's finding that the row-buffer/DRAM-timing
+floor, not small L1/L2-adjacent latency differences, tends to dominate.
+Using our OWN derived numbers (which show MRAM as faster on reads, unlike
+the pdf's illustrative "MRAM slower" framing) still produces a clearly
+faster STT-MRAM config overall, because the size effect swamps the small
+hit-latency swing either way.
+
+Raw stats.txt for all 8 runs are in ~/asst1/Part_E_Gem5/runs/<kernel>_<tag>/.

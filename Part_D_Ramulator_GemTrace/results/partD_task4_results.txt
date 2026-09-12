@@ -1,0 +1,47 @@
+=== Part D (real gem5 trace), Task 4: double the channel count ===
+Config: ddr4_task4.yaml (Task 1 baseline, org.channel: 1 -> 2 only).
+Command: ./ramulator2 -f ddr4_task4.yaml
+
+--- Comparison: Task 1 baseline (1 channel) vs Task 4 (2 channels), real trace ---
+
+                          1 channel (T1)   2 channels (T4)   change
+memory_system_cycles      8,422,920       4,225,303          -49.8%
+avg_read_latency (cy)     1,169.1         1,112.9            -4.8%
+Read row-hit rate         70.8%           71.6%              ~flat
+Overall row-hit rate      68.8%           70.0%              ~flat
+
+Per-channel (T4): ch0 avg_read_latency=1182.8 cy, ch1=1043.1 cy (both
+channels carry a near-even ~50/50 split of the trace's 624,622 reads).
+
+--- Finding: THE OPPOSITE of our synthetic-trace result -- and this matters ---
+On this REAL trace, doubling the channel count delivers almost exactly the
+expected ~2x throughput scaling: memory_system_cycles falls 49.8% (vs. a
+naive ideal of 50%), and row-buffer hit rate is essentially unchanged
+(68.8% -> 70.0%).
+
+This flatly contradicts our earlier synthetic-trace Task 4 result (in
+../Part_D_Ramulator/results/partD_task4_results.txt), where doubling
+channels only cut cycles by 25.1% and CUT the row-buffer hit rate sharply
+(57.5% -> 41.9%), because RoBaRaCoCh's channel-select bit sits immediately
+next to the cache-line offset and happened to shred that specific
+synthetic trace's handcrafted small-stride row-locality bursts across the
+two channels.
+
+The real trace does not have that fragile, artificially narrow locality
+structure -- its row-locality is not so tightly tied to the exact
+cache-line-adjacent bit that RoBaRaCoCh uses for channel selection, so
+splitting traffic across two channels does not destroy it. The result is
+that channel doubling behaves close to the textbook "ideal": twice the
+independent resource, twice the throughput, latency and hit rate roughly
+unchanged.
+
+This is exactly the kind of result the "assumptions to attack" section of
+Part E Task 4 flagged in advance: Part D's Task 3/4 conclusions (in
+particular the "channel bit destroys locality" finding) were validated
+methodology, but on a synthetic stand-in trace whose specific address
+pattern was never guaranteed to generalize. It did not generalize for
+Task 4 -- the real trace shows channel doubling is a clean, nearly
+linear win here, not the locality-destroying trade-off the synthetic trace
+suggested. (Task 2 and Task 3's conclusions DID generalize in direction,
+if not exact magnitude -- see partD_task2_results.txt and
+partD_task3_results.txt in this folder.)

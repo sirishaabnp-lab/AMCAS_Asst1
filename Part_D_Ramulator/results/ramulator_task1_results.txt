@@ -1,0 +1,95 @@
+=== Part D, Task 1 summary ===
+Config: ddr4.yaml (SimpleO3 frontend, l2miss.trace, DDR4_8Gb_x8 x2 ranks, DDR4_3200AA timing, FRFCFS scheduler)
+Command: ./ramulator2 -f ddr4.yaml
+
+memory_system_cycles          : 643204
+Total read requests           : 66851
+Total write requests          : 8284
+Total read latency (cycles)   : 12482608   (read_latency_0)
+Avg read latency (cycles/req) : 186.72     (avg_read_latency_0)
+Row-buffer hits (reads)       : 38417
+Row-buffer misses (reads)     : 7699
+Row-buffer conflicts (reads)  : 20719
+Row-buffer hits (writes)      : 94
+Row-buffer misses (writes)    : 1018
+Row-buffer conflicts (writes) : 7162
+Row-buffer hit rate (reads only)     : 38417 / 66835 = 57.5%
+Row-buffer hit rate (reads + writes) : 38511 / 75203  = 51.3%
+
+Note: Ramulator2's Generic DRAM controller only tracks READ latency as a stat
+(read_latency_0 / avg_read_latency_0). There is no equivalent write-latency
+counter in the shipped code (src/dram_controller/impl/generic_dram_controller.cpp) -
+writes are fire-and-forget from the controller's perspective.
+
+Raw stats dump below:
+=== raw output ===
+
+Frontend:
+  impl: SimpleO3
+  memory_access_cycles_recorded_core_0: 639348
+  cycles_recorded_core_0: 1715211
+  llc_mshr_unavailable: 597973
+  llc_read_misses: 559298
+  llc_read_access: 567260
+  llc_write_misses: 117825
+  llc_write_access: 119880
+  llc_eviction: 35825
+  num_expected_insts: 500000
+  Translation:
+    impl: NoTranslation
+
+
+MemorySystem:
+  impl: GenericDRAM
+  total_num_other_requests: 0
+  total_num_write_requests: 8284
+  total_num_read_requests: 66851
+  memory_system_cycles: 643204
+  DRAM:
+    impl: DDR4
+  AddrMapper:
+    impl: RoBaRaCoCh
+
+
+  Controller:
+    impl: Generic
+    id: Channel 0
+    avg_read_latency_0: 186.722824
+    read_queue_len_avg_0: 10.3975801
+    write_queue_len_0: 5711570
+    queue_len_0: 12479611
+    num_other_reqs_0: 0
+    num_write_reqs_0: 8284
+    read_latency_0: 12482608
+    priority_queue_len_avg_0: 0.124806441
+    row_hits_0: 38511
+    priority_queue_len_0: 80276
+    row_misses_0: 8717
+    row_conflicts_0: 27881
+    read_row_misses_0: 7699
+    queue_len_avg_0: 19.4022598
+    read_row_conflicts_core_0: 20719
+    read_row_hits_0: 38417
+    write_queue_len_avg_0: 8.87987328
+    read_row_conflicts_0: 20719
+    write_row_misses_0: 1018
+    write_row_conflicts_0: 7162
+    read_queue_len_0: 6687765
+    write_row_hits_0: 94
+    read_row_hits_core_0: 38417
+    read_row_misses_core_0: 7699
+    num_read_reqs_0: 66851
+    Scheduler:
+      impl: FRFCFS
+    RefreshManager:
+      impl: AllBank
+
+
+    RowPolicy:
+      impl: ClosedRowPolicy
+      num_close_reqs: 6171
+    ControllerPlugin:
+      impl: TraceRecorder
+
+
+

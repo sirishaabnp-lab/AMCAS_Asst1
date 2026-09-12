@@ -1,0 +1,63 @@
+=== Part E, Task 3: re-run the winning configuration with TimingSimple ===
+Central question: "Re-run the winning configuration with --cpu-type=
+TimingSimple. The advantage will change in magnitude. Explain what
+out-of-order execution was doing to your Part E Task 1 result."
+
+"Winning configuration" = bfs (per Task 2: the kernel where STT-MRAM's win
+is decisive under either number set). Re-ran bfs SRAM and STT-MRAM, both our
+own and the pdf's illustrative numbers, with --cpu-type=TimingSimpleCPU in
+place of O3CPU. Same fast-forward point (23,157,198 instructions), same
+graph, same L1/L2/mem config as Task 1.
+
+--- Results ---
+                          IPC       L2 miss rate   simSeconds
+O3,           SRAM  ours  0.576967  0.679373       0.014982
+O3,           MRAM  ours  0.920036  0.179892       0.009395
+TimingSimple, SRAM  ours  0.189965  0.678880       0.045503
+TimingSimple, MRAM  ours  0.268025  0.158031       0.032251
+
+O3,           SRAM  pdf   0.570437  0.679380       0.015153
+O3,           MRAM  pdf   0.834805  0.180500       0.010354
+TimingSimple, SRAM  pdf   0.188325  0.678881       0.045899
+TimingSimple, MRAM  pdf   0.249346  0.158031       0.034667
+
+--- Speedup (SRAM/MRAM simSeconds), by CPU model ---
+                  "ours" numbers     "pdf" numbers
+O3CPU             1.5947x            1.4635x
+TimingSimpleCPU    1.4109x            1.3240x
+
+The MRAM advantage SHRINKS under TimingSimple relative to O3 (1.41x vs 1.59x,
+1.32x vs 1.46x) -- but note the absolute time saved by switching to MRAM is
+actually LARGER under TimingSimple (13.3ms vs 5.6ms, "ours"), not smaller.
+The ratio shrinks only because TimingSimple's baseline (SRAM) runtime is so
+much larger to begin with (0.0455s vs 0.0150s -- roughly 3x), which dilutes
+the relative share that the L2 change accounts for.
+
+--- What out-of-order execution was doing ---
+O3's IPC is far higher than TimingSimple's at every L2 config (e.g. SRAM:
+0.577 vs 0.190 -- roughly 3x). This is exactly what O3 is for: TimingSimple
+is a single-issue, strictly in-order core that stalls the whole pipeline on
+essentially every load that isn't an L1 hit (and on many other dependency
+stalls that have nothing to do with the memory system at all -- branch
+resolution, single-issue front-end bandwidth, etc.). All of that non-memory
+stalling inflates TimingSimple's total runtime by ~3x independent of which
+L2 you plug in, which mechanically shrinks the RELATIVE size of the L2
+change's contribution to total time, even though its ABSOLUTE contribution
+(ms saved) is larger.
+
+O3 does the opposite: by finding independent instructions to execute out of
+program order while a load is outstanding, it hides most of the non-memory
+stalling that dominates TimingSimple's runtime. That leaves memory latency/
+capacity as a much larger share of what's actually left unhidden in O3's
+runtime -- so the same absolute L2 improvement produces a LARGER share of
+speedup once everything else has already been squeezed out. In other words,
+out-of-order execution does not mute the memory-technology advantage here;
+it concentrates it, by removing the other, unrelated sources of stall that
+were diluting it in the simpler core. The L2 miss rates themselves are
+essentially unchanged between CPU models (SRAM ~=0.679 either way, MRAM
+~0.158-0.180) -- this is a statement about how much of *execution time* a
+fixed miss-rate improvement buys, not about the miss rate itself.
+
+Caveat: this reflects bfs specifically (the "winning" kernel from Task 2);
+sssp was not re-run here, since Task 3 only asks for the winning
+configuration.

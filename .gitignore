@@ -16,3 +16,21 @@ cacti/.git/
 
 /cacti/
 /sram/
+
+# Third-party simulator sources/builds (not our deliverables; see part
+# READMEs/results for exact clone+build commands to reproduce)
+/gem5/
+/gapbs/
+/ramulator2/
+/nvsim_src/
+/gem5_patch_backups/
+
+# Large regenerable trace/graph artifacts (inputs and Ramulator2's own
+# recorded DRAM-command dumps) -- regenerate via the documented scripts
+# (gen_trace.py, gem5_trace_to_ramulator.py, run_task*.sh) rather than
+# storing multi-MB/tens-of-MB blobs in git history.
+recorded*.trace.ch*
+Part_D_Ramulator/l2miss.trace
+Part_D_Ramulator_GemTrace/l2miss.trace
+Part_D_Ramulator_GemTrace/trace_capture/
+Part_E_Gem5/graphs/

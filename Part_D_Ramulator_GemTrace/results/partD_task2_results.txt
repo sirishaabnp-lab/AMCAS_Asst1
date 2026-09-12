@@ -1,0 +1,40 @@
+=== Part D (real gem5 trace), Task 2: FRFCFS -> FCFS ===
+Config: ddr4_task2.yaml (Task 1 baseline, Scheduler.impl: FRFCFS -> FCFS
+only). Uses the same added src/dram_controller/impl/scheduler/
+fcfs_scheduler.cpp as the synthetic-trace run in ../Part_D_Ramulator/
+(already built into ramulator2 -- no rebuild needed here).
+Command: ./ramulator2 -f ddr4_task2.yaml
+
+--- Comparison: Task 1 baseline (FRFCFS) vs Task 2 (FCFS), real trace ---
+
+                          FRFCFS (T1)     FCFS (T2)       change
+memory_system_cycles      8,422,920      14,259,005       +69.3%
+avg_read_latency (cy)     1,169.1        1,698.3          +45.3% (+529.2 cy)
+Read row-hit rate         70.8%          70.2%            ~flat (-0.6 pp)
+Overall row-hit rate      68.8%          67.2%            ~flat (-1.6 pp)
+
+--- Finding: consistent with both our synthetic-trace run AND the reference ---
+Row-buffer hit rate does NOT collapse on this real trace either (70.8% ->
+70.2%, essentially flat) -- this is now confirmed on a real gem5-captured
+L2-miss stream, not just our earlier synthetic placeholder trace (which also
+showed a flat hit rate, 57.5% -> 58.1%) and matches a reference
+implementation's real-trace finding (89.14% -> 87.63%). The exact
+percentages differ across all three (different traces -> different amounts
+of natural spatial locality), but the qualitative result is now
+well-triangulated: FCFS's hit rate doesn't collapse because real L2-miss
+streams already have substantial spatial locality (consecutive misses
+within the same row), so arrival order already approximates row order.
+
+The latency/cycle cost is real regardless: +69.3% cycles, +45.3% average
+read latency (+529 cycles/read). Mechanism (DDR4_3200AA: nRCD=22, nRP=22
+cycles): a row conflict costs tRP+tRCD=44 cycles of serialization before the
+column command can even issue. FRFCFS hides this by promoting whichever
+queued request is already ready (row open) while a conflicting bank works
+through its precharge/activate sequence; FCFS must serve the oldest request
+regardless of readiness, so it sits idle through the full penalty whenever
+the head of the queue happens to be a conflict. The magnitude here (+69.3%
+cycles) sits between our synthetic-trace result (+172.8%) and the
+reference's real-trace result (+75.0%) -- broadly consistent with theirs,
+as expected since both are real L2-miss streams from a similar bfs/kron18
+setup, while our earlier synthetic trace's more extreme number was an
+artifact of its handcrafted access pattern.

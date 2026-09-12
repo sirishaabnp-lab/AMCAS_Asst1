@@ -1,0 +1,84 @@
+=== Part E, Task 4: the primary deliverable ===
+Central question (assignment overview): "Should the 2 MB L2 cache in our
+accelerator be SRAM, or STT-MRAM?"
+
+--- Paragraph (i): the answer, with evidence from Parts A-E ---
+
+For this specific STT-MRAM cell (54 F^2 MTJ, current-sensing read, 200 uA /
+10 ns reset-set), the answer is: yes, swap it, but only because this L2 is
+capacity-bound, not latency-bound, and the workload determines which one you
+are. Part C's NVSim run shows the same 2 MB of STT-MRAM fits in 3.590 mm^2
+against CACTI's 11.474 mm^2 for SRAM (Part B) -- a 3.2x density win -- and
+that same silicon budget was carried into Part E as an 8 MB STT-MRAM L2
+against the 2 MB SRAM baseline. Wired into gem5 with hit latencies derived
+directly from Parts B and C (2.902 ns SRAM / 1.589 ns STT-MRAM at the
+default 2 GHz CPU clock -> 6 and 4 cycles), the larger STT-MRAM L2 wins on
+both GAPBS kernels tested: bfs 1.59x faster, sssp 1.21x faster. Task 2's
+follow-up shows why the two kernels disagree so much: bfs's L2 miss rate at
+2 MB is 67.9%, so quadrupling capacity removes most of its misses (down to
+18.0%), while sssp's is already only 17.3% at 2 MB (down to 12.6%) because
+delta-stepping's bucketed processing gives it much better native locality --
+sssp has far less capacity headroom to gain, which is why its win nearly
+evaporates (1.03x) once STT-MRAM's hit latency is assumed 2x slower rather
+than derived from our own (faster) NVSim measurement. Task 3 adds a
+non-obvious twist: switching the winning bfs configuration from O3CPU to
+TimingSimpleCPU shrinks the speedup ratio (1.59x -> 1.41x) even though the
+absolute time saved by STT-MRAM is larger under TimingSimple (13.3 ms vs
+5.6 ms) -- because TimingSimple's in-order stalling inflates total runtime
+with non-memory overhead that has nothing to do with the L2, diluting the
+L2 change's relative share; O3 execution concentrates the memory-technology
+advantage rather than hiding it, by removing everything else that would
+otherwise dilute it. None of this is free, though: STT-MRAM's write latency
+is 10.608 ns against SRAM's 2.652 ns cycle time -- a 4.0x penalty that
+neither GAPBS kernel exercises heavily (both are read-dominated graph
+kernels) and that gem5's single-valued --l2-hit-latency parameter cannot
+even represent, since it sets one number for reads and writes alike. And the
+SRAM baseline this whole comparison rests on is itself not comfortably safe:
+Part A's SPICE read of the given marginal 6T cell gives DeltaV(BL,BLB) =
+729.8 mV at 2 ns (27 C, VDD 1.1 V) against Lecture 1's 69 mV reference -- an
+order of magnitude apart because the netlist's 180 fF bitline load is a
+single isolated cell's capacitance, not a real column's cumulative bitline
+capacitance, so the two numbers are not actually measuring the same
+physical situation -- and at 85 C that margin erodes a further 20.2% (to
+582.1 mV) while the 25 mV sense-amp offset from Lecture 5 does not move at
+all, meaning temperature attacks the signal, not the threshold it has to
+clear. Part D's DRAM-channel study (Ramulator2, DDR4_3200AA) shows a further
+reason the L2 decision is not the whole story: even after picking a cache
+technology, doubling the channel count barely helped total memory cycles
+(-25% instead of the expected ~50%) because the address mapper's channel
+bit sits immediately next to the cache-line offset and shreds row locality
+across channels -- tRP+tRCD, not bandwidth, ends up binding regardless of
+which L2 sits above it. So: STT-MRAM is the right call here specifically
+because our L2 is capacity-starved on kernels like bfs; it would not
+obviously be the right call for a write-heavy or already well-cached
+workload, and the DRAM-side timing story underneath it is governed by its
+own, separate set of assumptions.
+
+--- Paragraph (ii): three assumptions a reviewer should attack first ---
+
+First, gem5's L2 hit-latency model is a single scalar applied to both reads
+and writes (Options.py/CacheConfig.py, since --l2-hit-latency does not exist
+upstream and had to be added by us following Caches.py's own tag=data=
+response-latency convention) -- this cannot represent Part C's own finding
+that STT-MRAM's write latency (10.608 ns) is nearly 7x its read latency
+(1.589 ns), so Part E's result is only as trustworthy as GAPBS's bfs/sssp
+being genuinely read-dominated, which is true for these two kernels but
+would not be for a write-heavy workload, where this same simulation chain
+would systematically understate STT-MRAM's cost. Second, the 8 MB
+area-equivalent L2 size is a linear estimate (2 MB x [11.474/3.590]) rounded
+to a convenient power of two, from a single 2 MB NVSim run at one
+optimization target (read-energy-delay-product) -- we did not re-run NVSim
+at 8 MB itself to confirm the area actually holds at that specific capacity
+(a real re-characterization could easily move the answer by the same kind
+of margin Part C Task 4 found from a single current parameter, where halving
+ResetCurrent changed area through the access-transistor sizing chain), so
+the capacity Part E actually simulates is an extrapolation, not a
+measurement. Third, Part D's DRAM-channel and address-mapping findings
+(the tRP/tRCD binding result, the row-locality-shredding channel bit) were
+obtained on a synthetic placeholder l2miss.trace, not on the real L2-miss
+stream this same bfs/sssp/gem5 chain actually produces -- the --l2-mem-trace
+tap we built (CommMonitor + MemTraceProbe on the L2's memory-side port) was
+verified to work but was never used to regenerate Part D's numbers from a
+real trace, so the specific row-buffer-hit-rate and channel-scaling
+conclusions in Part D are validated methodology on a stand-in workload, not
+yet closed the loop back to Part E's own kernels.

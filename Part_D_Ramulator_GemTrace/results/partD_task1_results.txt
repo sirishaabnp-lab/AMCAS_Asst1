@@ -1,0 +1,39 @@
+=== Part D (real gem5 trace), Task 1: baseline ===
+Config: ddr4.yaml (LoadStoreTrace, l2miss.trace, DDR4_8Gb_x8 x2 ranks,
+DDR4_3200AA timing, FRFCFS scheduler, RoBaRaCoCh mapping, ClosedRowPolicy
+cap:4). Command: ./ramulator2 -f ddr4.yaml
+
+--- Trace provenance (real, not synthetic) ---
+Captured from our OWN gem5 build via the --l2-mem-trace patch (CommMonitor +
+MemTraceProbe on the L2's memory-side port), on the exact same config as
+Part E's bfs/sram_ours run: O3CPU, 2GHz, 32kB L1s, 2MB 8-way L2 @ 6 cycles,
+DDR4_2400_8x8, fast-forward to 23,157,198 instructions (trial-2 boundary),
+GAPBS bfs on kron18.sg (-n 2). Converted with gem5_trace_to_ramulator.py,
+which (unlike gem5's own util/decode_packet_trace.py, which only recognises
+ReadReq/WriteReq) maps the FULL command set a classic (non-Ruby) L2's
+memory-side port actually emits: ReadSharedReq/ReadExReq -> LD (624,622),
+WritebackDirty -> ST (131,449), CleanEvict/UpgradeReq dropped (460,270, no
+data movement) -- 756,071 total LD/ST lines, 0 unclassified.
+Note: because this run used --fast-forward + -n 2 (not a plain -n 1 run
+like some reference pipelines use), the trace spans BOTH the atomic warm-up
+and the detailed trial -- richer than a single trial, but not directly
+comparable 1:1 against gem5's own post-reset l2 miss-rate stat.
+
+--- A bug in Ramulator2 itself, confirmed on this real trace ---
+Ramulator2's reported avg_read_latency_0 is WRONG: s_num_read_reqs
+increments at the top of Controller::send() before the request-buffer-full
+check, so every retried (re-attempted) send is counted again. Here
+num_read_reqs_0 = 22,329,670 against a true 624,622 reads (the frontend's
+own count) -- a ~35.7x inflation. All avg_read_latency figures in this and
+the Task 2-4 files are CORRECTED: read_latency_0 / (true read count), not
+Ramulator's own (deflated) avg_read_latency_0 stat.
+
+--- Results ---
+memory_system_cycles:            8,422,920
+total reads / writes:            624,622 / 131,449
+read_latency_0 (cycles, total):  730,234,531
+avg_read_latency (corrected):    1,169.1 cycles/read
+Read row-buffer hit rate:        70.8%  (442,189 hits / 146,140 miss / 36,157 conflict)
+Overall row-buffer hit rate:     68.8%  (520,092 hits / 169,964 miss / 65,866 conflict)
+
+This is the baseline all of Task 2-4 (in this folder) are compared against.

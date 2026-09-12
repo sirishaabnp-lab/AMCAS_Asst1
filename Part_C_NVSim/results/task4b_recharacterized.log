@@ -1,0 +1,207 @@
+User-defined configuration file (./config/task4b_recharacterized.cfg) is loaded
+
+Memory Cell: MRAM (Magnetoresistive)
+Cell Area (F^2)    : 27.000 (7.348Fx3.674F)
+Cell Aspect Ratio  : 2.000
+Cell Turned-On Resistance : 3.000Kohm
+Cell Turned-Off Resistance: 6.000Kohm
+Read Mode: Current-Sensing
+  - Read Current: 40.000uA
+Reset Mode: Current
+  - Reset Current: 100.000uA
+  - Reset Pulse: 10.000ns
+Set Mode: Current
+  - Set Current: 100.000uA
+  - Set Pulse: 10.000ns
+Access Type: CMOS
+
+====================
+DESIGN SPECIFICATION
+====================
+Design Target: Cache
+Capacity   : 2MB
+Cache Line Size: 64Bytes
+Cache Associativity: 8 Ways
+
+Searching for the best solution that is optimized for read energy-delay-product ...
+
+=======================
+CACHE DESIGN -- SUMMARY
+=======================
+Access Mode: Normal
+Area:
+ - Total Area = 1.915mm^2
+ |--- Data Array Area = 2027.969um x 817.346um = 1.658mm^2
+ |--- Tag Array Area  = 985.339um x 260.920um = 0.257mm^2
+Timing:
+ - Cache Hit Latency   = 1.445ns
+ - Cache Miss Latency  = 1.097ns
+ - Cache Write Latency = 10.633ns
+Power:
+ - Cache Hit Dynamic Energy   = 0.630nJ per access
+ - Cache Miss Dynamic Energy  = 0.630nJ per access
+ - Cache Write Dynamic Energy = 0.306nJ per access
+ - Cache Total Leakage Power  = 312.651mW
+ |--- Cache Data Array Leakage Power = 276.127mW
+ |--- Cache Tag Array Leakage Power  = 36.524mW
+
+CACHE DATA ARRAY
+=============
+CONFIGURATION
+=============
+Bank Organization: 2 x 4
+ - Row Activation   : 1 / 2
+ - Column Activation: 4 / 4
+Mat Organization: 2 x 2
+ - Row Activation   : 2 / 2
+ - Column Activation: 2 / 2
+ - Subarray Size    : 1024 Rows x 512 Columns
+Mux Level:
+ - Senseamp Mux      : 2
+ - Output Level-1 Mux: 1
+ - Output Level-2 Mux: 1
+ - One set is partitioned into 1 rows
+Local Wire:
+ - Wire Type : Local Aggressive
+ - Repeater Type: No Repeaters
+ - Low Swing : No
+Global Wire:
+ - Wire Type : Global Aggressive
+ - Repeater Type: No Repeaters
+ - Low Swing : No
+Buffer Design Style: Latency-Optimized
+=============
+   RESULT
+=============
+Area:
+ - Total Area = 2.028mm x 817.346um = 1.658mm^2
+ |--- Mat Area      = 1.014mm x 204.336um = 207194.016um^2   (55.340%)
+ |--- Subarray Area = 499.699um x 102.168um = 51053.383um^2   (56.148%)
+ - Area Efficiency = 55.340%
+Timing:
+ -  Read Latency = 1.340ns
+ |--- H-Tree Latency = 105.410ps
+ |--- Mat Latency    = 1.234ns
+    |--- Predecoder Latency = 128.679ps
+    |--- Subarray Latency   = 1.105ns
+       |--- Row Decoder Latency = 146.060ps
+       |--- Bitline Latency     = 146.673ps
+       |--- Senseamp Latency    = 803.455ps
+       |--- Mux Latency         = 9.293ps
+       |--- Precharge Latency   = 540.584ps
+ - Write Latency = 10.633ns
+ |--- H-Tree Latency = 52.705ps
+ |--- Mat Latency    = 10.581ns
+    |--- Predecoder Latency = 128.679ps
+    |--- Subarray Latency   = 10.452ns
+       |--- Write Pulse Duration = 10.000ns
+       |--- Row Decoder Latency = 146.060ps
+       |--- Charge Latency      = 346.693ps
+ - Read Bandwidth  = 42.667GB/s
+ - Write Bandwidth = 6.123GB/s
+Power:
+ -  Read Dynamic Energy = 537.591pJ
+ |--- H-Tree Dynamic Energy = 177.721pJ
+ |--- Mat Dynamic Energy    = 89.967pJ per mat
+    |--- Predecoder Dynamic Energy = 0.425pJ
+    |--- Subarray Dynamic Energy   = 22.385pJ per active subarray
+       |--- Row Decoder Dynamic Energy = 0.148pJ
+       |--- Mux Decoder Dynamic Energy = 0.290pJ
+       |--- Bitline & Cell Read Energy = 7.456pJ
+       |--- Senseamp Dynamic Energy    = 13.300pJ
+       |--- Mux Dynamic Energy         = 0.477pJ
+       |--- Precharge Dynamic Energy   = 0.715pJ
+ - Write Dynamic Energy = 266.926pJ
+ |--- H-Tree Dynamic Energy = 177.721pJ
+ |--- Mat Dynamic Energy    = 22.301pJ per mat
+    |--- Predecoder Dynamic Energy = 0.425pJ
+    |--- Subarray Dynamic Energy   = 5.469pJ per active subarray
+       |--- Row Decoder Dynamic Energy = 0.148pJ
+       |--- Mux Decoder Dynamic Energy = 0.290pJ
+       |--- Mux Dynamic Energy         = 0.477pJ
+       |--- Bitline & Cell Write Energy= 4.555pJ
+ - Leakage Power = 276.127mW
+ |--- H-Tree Leakage Power = 0.000pW
+ |--- Mat Leakage Power    = 34.516mW per mat
+
+CACHE TAG ARRAY
+=============
+CONFIGURATION
+=============
+Bank Organization: 1 x 4
+ - Row Activation   : 1 / 1
+ - Column Activation: 1 / 4
+Mat Organization: 2 x 2
+ - Row Activation   : 2 / 2
+ - Column Activation: 2 / 2
+ - Subarray Size    : 512 Rows x 128 Columns
+Mux Level:
+ - Senseamp Mux      : 2
+ - Output Level-1 Mux: 1
+ - Output Level-2 Mux: 1
+ - One set is partitioned into 1 rows
+Local Wire:
+ - Wire Type : Local Aggressive
+ - Repeater Type: No Repeaters
+ - Low Swing : No
+Global Wire:
+ - Wire Type : Global Aggressive
+ - Repeater Type: No Repeaters
+ - Low Swing : No
+Buffer Design Style: Latency-Optimized
+=============
+   RESULT
+=============
+Area:
+ - Total Area = 985.339um x 260.920um = 257094.226um^2
+ |--- Mat Area      = 985.339um x 65.230um = 64273.556um^2   (22.300%)
+ |--- Subarray Area = 481.347um x 32.615um = 15699.095um^2   (22.824%)
+ - Area Efficiency = 22.300%
+Timing:
+ -  Read Latency = 1.097ns
+ |--- H-Tree Latency = 4.814ps
+ |--- Mat Latency    = 1.092ns
+    |--- Predecoder Latency = 130.755ps
+    |--- Subarray Latency   = 932.425ps
+       |--- Row Decoder Latency = 85.862ps
+       |--- Bitline Latency     = 39.496ps
+       |--- Senseamp Latency    = 803.749ps
+       |--- Mux Latency         = 3.317ps
+       |--- Precharge Latency   = 233.341ps
+    |--- Comparator Latency  = 29.249ps
+ - Write Latency = 10.271ns
+ |--- H-Tree Latency = 2.407ps
+ |--- Mat Latency    = 10.268ns
+    |--- Predecoder Latency = 130.755ps
+    |--- Subarray Latency   = 10.138ns
+       |--- Write Pulse Duration = 10.000ns
+       |--- Row Decoder Latency = 85.862ps
+       |--- Charge Latency      = 72.062ps
+ - Read Bandwidth  = 3.704GB/s
+ - Write Bandwidth = 394.574MB/s
+Power:
+ -  Read Dynamic Energy = 92.257pJ
+ |--- H-Tree Dynamic Energy = 2.995pJ
+ |--- Mat Dynamic Energy    = 89.261pJ per mat
+    |--- Predecoder Dynamic Energy = 1.152pJ
+    |--- Subarray Dynamic Energy   = 22.027pJ per active subarray
+       |--- Row Decoder Dynamic Energy = 0.045pJ
+       |--- Mux Decoder Dynamic Energy = 0.085pJ
+       |--- Bitline & Cell Read Energy = 14.918pJ
+       |--- Senseamp Dynamic Energy    = 6.657pJ
+       |--- Mux Dynamic Energy         = 0.134pJ
+       |--- Precharge Dynamic Energy   = 0.189pJ
+ - Write Dynamic Energy = 39.431pJ
+ |--- H-Tree Dynamic Energy = 2.995pJ
+ |--- Mat Dynamic Energy    = 36.436pJ per mat
+    |--- Predecoder Dynamic Energy = 1.152pJ
+    |--- Subarray Dynamic Energy   = 8.821pJ per active subarray
+       |--- Row Decoder Dynamic Energy = 0.045pJ
+       |--- Mux Decoder Dynamic Energy = 0.085pJ
+       |--- Mux Dynamic Energy         = 0.134pJ
+       |--- Bitline & Cell Write Energy= 8.557pJ
+ - Leakage Power = 36.524mW
+ |--- H-Tree Leakage Power = 0.000pW
+ |--- Mat Leakage Power    = 9.131mW per mat
+
+Finished!

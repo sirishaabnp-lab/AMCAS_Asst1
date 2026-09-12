@@ -1,0 +1,17 @@
+=== START bfs_sram_ours Fri Sep 11 16:35:23 UTC 2026 ===
+=== DONE bfs_sram_ours exit=0 Fri Sep 11 16:37:46 UTC 2026 ===
+=== START bfs_mram_ours Fri Sep 11 16:37:46 UTC 2026 ===
+=== DONE bfs_mram_ours exit=0 Fri Sep 11 16:39:49 UTC 2026 ===
+=== START bfs_sram_pdf Fri Sep 11 16:39:49 UTC 2026 ===
+=== DONE bfs_sram_pdf exit=0 Fri Sep 11 16:42:13 UTC 2026 ===
+=== START bfs_mram_pdf Fri Sep 11 16:42:13 UTC 2026 ===
+=== DONE bfs_mram_pdf exit=0 Fri Sep 11 16:44:23 UTC 2026 ===
+=== START sssp_sram_ours Fri Sep 11 16:44:23 UTC 2026 ===
+=== DONE sssp_sram_ours exit=0 Fri Sep 11 17:00:09 UTC 2026 ===
+=== START sssp_mram_ours Fri Sep 11 17:00:09 UTC 2026 ===
+=== DONE sssp_mram_ours exit=0 Fri Sep 11 17:18:04 UTC 2026 ===
+=== START sssp_sram_pdf Fri Sep 11 17:18:04 UTC 2026 ===
+=== DONE sssp_sram_pdf exit=0 Fri Sep 11 17:37:52 UTC 2026 ===
+=== START sssp_mram_pdf Fri Sep 11 17:37:52 UTC 2026 ===
+=== DONE sssp_mram_pdf exit=0 Fri Sep 11 17:57:42 UTC 2026 ===
+ALL DONE Fri Sep 11 17:57:42 UTC 2026

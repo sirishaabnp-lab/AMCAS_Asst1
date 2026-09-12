@@ -1,0 +1,42 @@
+=== Part D (real gem5 trace), Task 3: row bits below bank bits ===
+Config: ddr4_task3.yaml (Task 1 baseline, AddrMapper.impl: RoBaRaCoCh ->
+ChRaBaRoCo only -- an already-shipped Ramulator2 mapper, zero source
+changes). Command: ./ramulator2 -f ddr4_task3.yaml
+
+Recall (see ../Part_D_Ramulator/results/partD_task3_results.txt for the
+full derivation): ChRaBaRoCo's bit order from LSB up is Col, Row, Bank,
+BankGroup, Rank, Ch -- row sits directly below bank/bankgroup/rank/channel,
+versus RoBaRaCoCh's Ch, Col, Rank, BankGroup, Bank, Row (row most
+significant).
+
+--- Comparison: Task 1 baseline (RoBaRaCoCh) vs Task 3 (ChRaBaRoCo), real trace ---
+
+                          RoBaRaCoCh (T1)   ChRaBaRoCo (T3)   change
+memory_system_cycles      8,422,920        19,884,113        +136.1%
+avg_read_latency (cy)     1,169.1          2,324.2           +98.8% (+1155.1 cy)
+Read row-hit rate         70.8%            71.6%             ~flat (+0.8 pp)
+Overall row-hit rate      68.8%            70.0%             ~flat (+1.2 pp)
+
+--- Finding ---
+Same qualitative story as our synthetic-trace run and the reference
+implementation's real-trace result: row-buffer hit rate does not collapse
+-- if anything it improves slightly (70.8% -> 71.6%) -- while total runtime
+more than doubles (+136.1% cycles, +98.8% average read latency). This is
+because putting row bits below bank bits means the bank index barely
+changes across this trace's address footprint: almost every access is
+funnelled into the same handful of banks, so there is no bank-level
+parallelism left to exploit -- only one bank's ACT/PRE round trip can be
+in flight at a time, and everything else queues up behind it. The queueing
+wait is what balloons cycles/latency; meanwhile, precisely BECAUSE so many
+consecutive requests share the same few banks, whichever request reaches
+the front of the queue is now MORE likely to find its row already open,
+which is why the hit rate does not fall (and even ticks up slightly) even
+as throughput collapses. Bank-level parallelism, not row-buffer hit rate,
+is the correct diagnostic for this task -- confirmed a second time, now on
+a real trace, after our synthetic-trace run (+361.2% cycles) and the
+reference's real-trace run (32/32 -> 1/32 distinct banks used, 2.2x worse
+cycles) both showed the same pattern. Our real-trace magnitude here
+(+136.1%) sits below both of those, which is expected -- the exact severity
+depends on how the specific trace's address footprint interacts with the
+row/bank field widths, but the direction and mechanism are now confirmed
+across three independent traces (two real, one synthetic).

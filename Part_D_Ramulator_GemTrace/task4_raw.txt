@@ -1,0 +1,101 @@
+[Ramulator::LoadStoreTrace] [info] Loading trace file l2miss.trace ...
+[Ramulator::LoadStoreTrace] [info] Loaded 756071 lines.
+Frontend:
+  impl: LoadStoreTrace
+
+MemorySystem:
+  impl: GenericDRAM
+  total_num_other_requests: 0
+  total_num_write_requests: 131449
+  total_num_read_requests: 624622
+  memory_system_cycles: 4225303
+  DRAM:
+    impl: DDR4
+  AddrMapper:
+    impl: RoBaRaCoCh
+
+
+  Controller:
+    impl: Generic
+    id: Channel 0
+    avg_read_latency_0: 68.3340607
+    read_queue_len_avg_0: 29.3360043
+    write_queue_len_0: 65963012
+    queue_len_0: 191262578
+    num_other_reqs_0: 0
+    num_write_reqs_0: 66339
+    read_latency_0: 369071054
+    priority_queue_len_avg_0: 0.318570763
+    row_hits_0: 264220
+    priority_queue_len_0: 1346058
+    row_misses_0: 88057
+    row_conflicts_0: 25463
+    read_row_misses_0: 73835
+    queue_len_avg_0: 45.2660027
+    read_row_conflicts_core_0: 0
+    read_row_hits_0: 223346
+    write_queue_len_avg_0: 15.6114273
+    read_row_conflicts_0: 14862
+    write_row_misses_0: 14222
+    write_row_conflicts_0: 10601
+    read_queue_len_0: 123953508
+    write_row_hits_0: 40874
+    read_row_hits_core_0: 0
+    read_row_misses_core_0: 0
+    num_read_reqs_0: 5400982
+    Scheduler:
+      impl: FRFCFS
+    RefreshManager:
+      impl: AllBank
+
+
+    RowPolicy:
+      impl: ClosedRowPolicy
+      num_close_reqs: 80410
+    ControllerPlugin:
+      impl: TraceRecorder
+
+
+
+  Controller:
+    impl: Generic
+    id: Channel 1
+    read_queue_len_avg_1: 29.6747494
+    priority_queue_len_1: 1345222
+    write_queue_len_1: 66019744
+    num_write_reqs_1: 66683
+    row_hits_1: 264450
+    row_misses_1: 88060
+    avg_read_latency_1: 56.8188629
+    queue_len_avg_1: 45.6179771
+    read_queue_len_1: 125384807
+    read_row_misses_1: 73969
+    priority_queue_len_avg_1: 0.318372905
+    read_row_hits_1: 223523
+    queue_len_1: 192749773
+    read_row_conflicts_1: 14823
+    num_read_reqs_1: 5733470
+    num_other_reqs_1: 0
+    row_conflicts_1: 25521
+    write_row_hits_1: 40927
+    write_queue_len_avg_1: 15.6248541
+    write_row_misses_1: 14091
+    write_row_conflicts_1: 10698
+    read_row_hits_core_0: 0
+    read_row_misses_core_0: 0
+    read_latency_1: 325769261
+    read_row_conflicts_core_0: 0
+    Scheduler:
+      impl: FRFCFS
+    RefreshManager:
+      impl: AllBank
+
+
+    RowPolicy:
+      impl: ClosedRowPolicy
+      num_close_reqs: 80360
+    ControllerPlugin:
+      impl: TraceRecorder
+
+
+

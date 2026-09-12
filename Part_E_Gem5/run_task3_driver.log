@@ -1,0 +1,9 @@
+=== START bfs_sram_ours_ts Fri Sep 11 18:53:15 UTC 2026 ===
+=== DONE bfs_sram_ours_ts exit=0 Fri Sep 11 18:54:01 UTC 2026 ===
+=== START bfs_mram_ours_ts Fri Sep 11 18:54:01 UTC 2026 ===
+=== DONE bfs_mram_ours_ts exit=0 Fri Sep 11 18:54:45 UTC 2026 ===
+=== START bfs_sram_pdf_ts Fri Sep 11 18:54:45 UTC 2026 ===
+=== DONE bfs_sram_pdf_ts exit=0 Fri Sep 11 18:55:28 UTC 2026 ===
+=== START bfs_mram_pdf_ts Fri Sep 11 18:55:28 UTC 2026 ===
+=== DONE bfs_mram_pdf_ts exit=0 Fri Sep 11 18:56:11 UTC 2026 ===
+ALL DONE Fri Sep 11 18:56:11 UTC 2026

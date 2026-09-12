@@ -1,0 +1,67 @@
+=== Part D, Task 2: switch Scheduler from FRFCFS to FCFS ===
+Central question: "Switch Scheduler from FRFCFS to FCFS. Row-buffer hit rate
+will collapse. Quantify the latency cost in cycles and explain it in terms
+of tRCD and tRP."
+
+Ramulator2 ships only FRFCFS (src/dram_controller/impl/scheduler/
+generic_scheduler.cpp) -- there is no config-only way to get plain FCFS
+(verified: FRFCFS's compare() logic is hardcoded, no exposed parameter to
+disable the readiness check). A new scheduler was added:
+  src/dram_controller/impl/scheduler/fcfs_scheduler.cpp
+Identical to FRFCFS except compare() always returns the older request
+(by arrival time) unconditionally -- it drops FRFCFS's "prefer whichever
+request's command is already ready to issue" check entirely. Registered as
+"FCFS" in src/dram_controller/CMakeLists.txt (backup of the original at
+~/asst1/gem5_patch_backups/ramulator2_dram_controller_CMakeLists.txt.orig),
+rebuilt with `cmake --build build`.
+Config: ddr4_task2.yaml (Task 1 baseline with Scheduler.impl: FRFCFS -> FCFS
+only; everything else -- SimpleO3 frontend, l2miss.trace, RoBaRaCoCh mapping
+-- unchanged).
+Command: ./ramulator2 -f ddr4_task2.yaml
+
+--- Comparison: Task 1 baseline (FRFCFS) vs Task 2 (FCFS) ---
+
+                                FRFCFS (T1)       FCFS (T2)         change
+memory_system_cycles           643,204           1,754,843         +172.8%
+avg_read_latency (cycles)      186.72            609.74            +226.5%
+                                                  (+423.0 cy absolute)
+Read row-buffer hit rate       57.5%             58.1%             ~flat
+Read row-buffer conflicts      20,719            18,752            slightly down
+Read row-buffer misses         7,699             9,240             slightly up
+
+--- Finding: the row-buffer hit rate did NOT collapse ---
+The assignment's own framing ("row-buffer hit rate will collapse") does not
+hold on this trace -- hit rate is essentially unchanged (57.5% -> 58.1%),
+matching what a reference implementation found on a real gem5-captured
+L2-miss trace (89.14% -> 87.63%, also not a collapse). The reason is a
+property of the trace, not the scheduler: this l2miss.trace was generated
+with row-locality bursts (nearby cache lines accessed close together in
+time), so *arrival order already approximates row order* -- FCFS gets most
+of its row hits "for free" simply because the next request in arrival order
+usually already targets the same open row, without needing FRFCFS's active
+reordering to find that request among others in the queue.
+
+--- The latency cost is nevertheless large, and it IS about tRCD/tRP ---
+Total cycles rose 172.8% and average read latency rose 226.5% (+423 cycles)
+despite the flat hit rate. The mechanism: DDR4_3200AA's timing (src/dram/
+impl/DDR4.cpp) gives nRCD=22, nRP=22 cycles. A row conflict must PRE the
+open row (wait tRP=22), then ACT the new row (wait tRCD=22) before the
+column command can issue -- 44 cycles of serialization versus a row hit's
+~tCL alone. FRFCFS hides most of this: whenever the head-of-queue request is
+mid-conflict (paying its tRP/tRCD), FRFCFS can promote a DIFFERENT queued
+request that is already ready (its row already open) and issue that instead,
+keeping the data bus busy while the conflicting bank works through its
+precharge/activate sequence. FCFS cannot do this by construction -- it must
+issue requests strictly in arrival order regardless of which one's command
+is currently ready, so whenever the oldest request happens to be a
+conflict, the whole controller sits idle through the full 44-cycle tRP+tRCD
+penalty with no other work overlapped. The row-hit *rate* is about whether a
+request eventually gets a hit; the cycle cost here is about whether the
+controller can *schedule around* the conflicts it does have -- and FCFS,
+by definition, cannot.
+
+Caveat: as with Tasks 3/4, this uses the synthetic placeholder l2miss.trace,
+not a real gem5-derived L2-miss stream. The magnitudes here (+172.8% cycles)
+differ from a real-trace reference run (+75.0% cycles) but the qualitative
+story -- flat hit rate, large latency cost from lost scheduling flexibility
+around tRP/tRCD -- matches.

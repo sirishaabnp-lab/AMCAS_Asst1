@@ -1,0 +1,61 @@
+=== Part E, Task 2: which kernel does the capacity/latency trade favor? ===
+Central question (as posed): "The MRAM configuration is 4x larger and ~2x
+slower per hit. For which kernel does that trade win, and what property of
+the kernel determines the outcome?"
+(This 4x/2x framing matches our "pdf" number set: SRAM 2MB@7cy vs STT-MRAM
+8MB@14cy. No new simulations were run for this task -- it's an analysis of
+the Task 1 results already collected, in ~/asst1/Part_E_Gem5/results/
+partE_task1_results.{txt,csv}.)
+
+--- The trade wins for BOTH kernels, but by very different margins ---
+                              bfs        sssp
+speedup, "pdf" numbers      1.4635x     1.0253x  (barely faster)
+speedup, "ours" numbers     1.5947x     1.2112x
+
+bfs wins decisively under either number set. sssp barely wins with the pdf's
+2x-slower-hit assumption (1.025x) -- close enough to flat that a slightly
+larger hit-latency penalty could plausibly flip it to a loss, whereas with
+our own numbers (where STT-MRAM's read hit is actually FASTER, not slower)
+sssp still only reaches 1.21x, well behind bfs's 1.59x.
+
+--- What property of the kernel determines this: L2 miss rate at 2MB ---
+                    L2 miss rate      L2 miss rate     absolute   relative
+                    @ SRAM 2MB        @ MRAM 8MB       drop       drop
+bfs                 0.6794            0.1799           0.4995     73.5%
+sssp                0.1730            0.1257           0.0473     27.3%
+
+bfs's L2 miss rate at 2MB is a striking 68% -- the 2MB cache is barely
+containing any of bfs's working set, so quadrupling capacity to 8MB removes
+most of those misses (down to 18%, a 73.5% relative reduction). sssp's
+miss rate at 2MB is already a comparatively low 17% -- the cache is already
+capturing most of what it can capture, so the same 4x capacity jump only
+buys a 27.3% relative reduction (down to 12.6%).
+
+Mechanism, in kernel terms: bfs (breadth-first search) expands a frontier by
+walking each newly-visited vertex's adjacency list -- for a Kronecker/scale-
+free graph these neighbor lists are scattered essentially randomly across
+the whole 262143-node graph with no reuse between one frontier vertex and
+the next, so bfs's working set is close to the whole graph and grows with
+it: capacity is the entire bottleneck, and the kernel is starved for L2
+capacity long before it's starved for L2 speed. sssp (delta-stepping)
+processes vertices out of priority buckets in a more temporally clustered
+order (vertices near the same tentative-distance "bucket" tend to be
+processed near each other in time, and relaxations along an edge revisit
+recently-touched distance/frontier state), which gives it materially better
+natural locality even in a small cache -- so it is far less capacity-bound to
+begin with, and correspondingly far more exposed to whatever the L2's
+per-access hit latency happens to be, since capacity increases have much
+less headroom left to exploit.
+
+--- Answer ---
+The capacity/latency trade favors bfs far more than sssp. The kernel
+property that determines this is the L2 miss rate (equivalently, the
+working-set-to-cache-size ratio / locality of the access pattern) at the
+smaller (SRAM) capacity: a kernel that is capacity-starved at 2MB (bfs, 68%
+miss rate, driven by its irregular graph-frontier access pattern with
+essentially no reuse) gains enormously from more capacity and can easily
+absorb a slower per-hit latency; a kernel that already fits reasonably well
+in 2MB (sssp, 17% miss rate, thanks to delta-stepping's more temporally
+clustered access order) has little capacity headroom left to gain, so the
+same latency penalty eats a much larger share of its potential win --
+pushing it close to break-even under the pdf's 2x-slower-hit assumption.

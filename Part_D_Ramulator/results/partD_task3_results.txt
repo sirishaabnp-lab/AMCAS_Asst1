@@ -1,0 +1,64 @@
+=== Part D, Task 3: change the address mapping so row bits sit below bank bits ===
+Central question: "Change the address mapping so the row bits sit below the
+bank bits. Re-run. Quantify the loss of bank-level parallelism."
+
+CORRECTION to an earlier claim in this session: I previously said neither
+shipped AddrMapper puts bank above row, and that this task would need a new
+mapper class. That was wrong -- re-reading src/addr_mapper/impl/
+linear_mappers.cpp's actual bit-slicing order (each mapper peels fields from
+the address LSB upward):
+  RoBaRaCoCh (baseline, Task 1/4): LSB -> Ch, Col, Rank, BankGroup, Bank, Row
+     (row is the MOST significant field)
+  ChRaBaRoCo (already shipped):    LSB -> Col, Row, Bank, BankGroup, Rank, Ch
+     (row sits directly below Bank/BankGroup/Rank/Channel)
+So this task needs ZERO source changes -- only AddrMapper.impl: ChRaBaRoCo in
+the yaml. See ddr4_task3.yaml (identical to the Task 1 baseline ddr4.yaml
+except AddrMapper.impl and the TraceRecorder output path).
+Command: ./ramulator2 -f ddr4_task3.yaml
+
+--- Comparison: Task 1 baseline (RoBaRaCoCh) vs Task 3 (ChRaBaRoCo) ---
+
+                                RoBaRaCoCh (T1)   ChRaBaRoCo (T3)   change
+memory_system_cycles           643,204           2,966,597         +361.2%
+avg_read_latency (cycles)      186.72            1,078.59          +477.6%
+Read row-buffer hit rate       57.5%             58.1%             ~flat
+Read row-buffer conflicts      20,719            21,608            ~flat
+Read row-buffer misses         7,699             6,405             ~flat
+
+--- Finding ---
+Putting row bits below bank bits makes total runtime 4.6x worse and average
+read latency 5.8x worse -- while the row-buffer hit rate barely moves (57.5%
+-> 58.1%, if anything slightly better). This is the same qualitative result
+a reference implementation found on a real gem5-captured L2-miss trace
+(89.14% -> 90.41% hit rate, 2.2x worse cycles): row-buffer hit rate is
+simply the wrong metric for this experiment.
+
+Mechanism: with RoBaRaCoCh, row is the MOST significant field, so bank
+selection changes on nearly every access across our trace's ~64 MiB address
+footprint -- consecutive misses spread across many of DDR4_8Gb_x8's
+2 (rank) x 4 (bankgroup) x 4 (bank) = 32 banks, so while one bank is busy
+with its ACT/PRE/tRCD/tRP round trip, other banks can service other queued
+requests in parallel (bank-level parallelism). With ChRaBaRoCo, row sits
+directly below bank/bankgroup/rank/channel -- so the bank index only changes
+once the address has moved through the ENTIRE row field's worth of address
+space below it. For our trace's row-locality-clustered ~64 MiB footprint,
+that means almost every access lands in the SAME handful of banks: there is
+essentially only one bank open and busy at a time, and every other request
+must simply wait behind it in queue instead of overlapping with an
+already-busy bank's ACT/PRE latency. That queueing wait is what balloons
+avg_read_latency 5.8x and total cycles 4.6x, even though, once a request
+finally reaches the front of that single bank's queue, it is now MORE likely
+to find its row already open (because so many consecutive requests are
+funneled into the same bank) -- which is exactly why the row-hit rate does
+not collapse, and even ticks up slightly, while throughput collapses. Row
+bits below bank bits does not make DRAM access individually worse; it
+removes the ability to have more than one bank's timing constraints
+in flight at once, and bank-level parallelism, not row-buffer hit rate, is
+what this task is actually about.
+
+Caveat: as with Task 4, this uses the synthetic placeholder l2miss.trace,
+not a real gem5-derived L2-miss stream -- the specific magnitudes (4.6x,
+5.8x) are a property of this trace's address footprint interacting with
+RoBaRaCoCh/ChRaBaRoCo's bit-field widths, and would change with a real
+trace, though the qualitative mechanism (row-below-bank kills bank-level
+parallelism; row-hit rate is the wrong diagnostic) is expected to hold.

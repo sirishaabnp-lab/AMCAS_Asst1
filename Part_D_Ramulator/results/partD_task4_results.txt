@@ -1,0 +1,196 @@
+=== Part D, Task 4: Double the channel count ===
+Central question: If latency barely improves, which of the four DRAM timing
+parameters (tRCD, tRP, tRAS, tCCD) is binding, and how do you tell from the output?
+
+Config: ddr4_task4.yaml == ddr4.yaml (Task 1 baseline) with org.channel: 1 -> 2.
+Everything else held fixed: SimpleO3 frontend, l2miss.trace, DDR4_8Gb_x8 (rank:2),
+DDR4_3200AA timing, FRFCFS scheduler, RoBaRaCoCh address mapping.
+Command: ./ramulator2 -f ddr4_task4.yaml
+
+--- Comparison: Task 1 baseline (1 channel) vs Task 4 (2 channels) ---
+
+                                1 channel (Task 1)   2 channels (Task 4, combined)
+memory_system_cycles           643204                481571          (-25.1%)
+Total read requests            66851                 66852
+avg_read_latency (cycles)      186.72                126.79 (weighted)   (-32.1%)
+Read row-buffer hit rate       57.5%                 41.9%           <-- DROPPED
+Read row-buffer conflict rate  31.0%                 50.1%           <-- ROSE
+
+Per-channel breakdown (Task 4):
+  Channel 0: avg_read_latency_0=139.49, hit=41.9%, conflict=50.1%, reqs=33394
+  Channel 1: avg_read_latency_1=114.12, hit=42.0%, conflict=50.1%, reqs=33458
+
+--- Finding ---
+Doubling the channel count only cut memory_system_cycles by ~25% and average
+read latency by ~32% -- far short of the ~2x you'd expect from doubling an
+independent resource. The reason is visible directly in the row-buffer stats:
+the per-channel row-buffer HIT rate fell from 57.5% to ~42%, and the CONFLICT
+rate rose from 31.0% to ~50.1%, roughly doubling.
+
+Cause: RoBaRaCoCh's apply() (src/addr_mapper/impl/linear_mappers.cpp) slices the
+CHANNEL bits first, immediately above the transaction/cache-line offset:
+    req.addr_vec[0] = slice_lower_bits(addr, m_addr_bits[0]);   // channel
+So the channel bit sits right next to the cache-line-offset bits. Adjacent
+cache lines that used to land in the SAME open row of the SAME channel now
+alternate between channel 0 and channel 1. This shreds the trace's row
+locality: what was one long run of row-hits on one channel becomes two shorter,
+less-correlated streams, each hitting more row conflicts.
+
+Every row conflict pays a precharge-then-activate round trip before the column
+command can issue: tRP (close old row) + tRCD (open new row), on top of the
+column latency (~tCL). From the DDR4_3200AA timing preset
+(src/dram/impl/DDR4.cpp, nRCD=22, nRP=22, nRAS=52, nCCDS=4, nCCDL=8, all in tCK
+cycles at 625 ps/tCK):
+    row hit      ~= tCL                       ~=  22 cycles
+    row miss     ~= tRCD + tCL                ~=  44 cycles
+    row conflict ~= tRP + tRCD + tCL          ~=  66 cycles  (+44 vs a hit)
+
+Because the conflict rate roughly doubled per channel (31% -> 50%), each
+channel now pays that extra ~44-cycle tRP+tRCD penalty on about half of its
+reads instead of ~a third -- eating into the latency reduction that adding a
+second, independent channel should have bought. tRAS (52 cycles, ACT->PRE
+minimum) and tCCD (4/8 cycles, back-to-back column commands) are not the
+limiters here: tRAS only matters once per open row and the ClosedRowPolicy
+(cap:4) already closes rows quickly, and tCCD only bites when queued reads to
+the same bank group are back-to-back, which is not the dominant pattern in
+this address-interleaved trace.
+
+Conclusion: tRP + tRCD (the precharge/activate round trip triggered by row
+conflicts) is the binding pair of timing parameters -- and it binds MORE, not
+less, after channel doubling, because RoBaRaCoCh's low-order channel bit
+interleaves consecutive cache lines across channels and destroys the row
+locality the original 1-channel trace had. How this was determined from the
+output: compare read_row_hits/read_row_misses/read_row_conflicts per channel
+against the Task 1 baseline (not just avg_read_latency) -- the conflict-rate
+delta directly explains why memory_system_cycles didn't halve, without needing
+to touch address-mapper source code.
+
+Caveat: this is a synthetic placeholder trace (l2miss.trace), not the real
+gem5 L2-miss stream -- the specific percentages will change once the real
+trace is substituted, but the mechanism (channel bit adjacent to cache-line
+offset shredding locality) is a property of RoBaRaCoCh + this trace's stride
+pattern and will recur with any trace that has short-range row locality at
+cache-line granularity.
+
+=== raw stats: Task 1 baseline (1 channel), for reference ===
+memory_system_cycles: 643204
+avg_read_latency_0: 186.722824
+read_latency_0: 12482608
+read_row_hits_0: 38417
+read_row_misses_0: 7699
+read_row_conflicts_0: 20719
+num_read_reqs_0: 66851
+(full dump in results/ramulator_task1_results.txt)
+
+=== raw stats: Task 4 (2 channels) ===
+Frontend:
+  impl: SimpleO3
+  memory_access_cycles_recorded_core_0: 479759
+  cycles_recorded_core_0: 1284190
+  llc_mshr_unavailable: 531593
+  llc_read_misses: 505060
+  llc_read_access: 512963
+  llc_write_misses: 105757
+  llc_write_access: 107797
+  llc_eviction: 35825
+  num_expected_insts: 500000
+  Translation:
+    impl: NoTranslation
+
+
+MemorySystem:
+  impl: GenericDRAM
+  total_num_other_requests: 0
+  total_num_write_requests: 8285
+  total_num_read_requests: 66852
+  memory_system_cycles: 481571
+  DRAM:
+    impl: DDR4
+  AddrMapper:
+    impl: RoBaRaCoCh
+
+
+  Controller:
+    impl: Generic
+    id: Channel 0
+    avg_read_latency_0: 139.489731
+    read_queue_len_avg_0: 4.82342148
+    write_queue_len_0: 1454902
+    queue_len_0: 3797521
+    num_other_reqs_0: 0
+    num_write_reqs_0: 4106
+    read_latency_0: 4658120
+    priority_queue_len_avg_0: 0.0411133543
+    row_hits_0: 14006
+    priority_queue_len_0: 19799
+    row_misses_0: 2941
+    row_conflicts_0: 20541
+    read_row_misses_0: 2664
+    queue_len_avg_0: 7.88569307
+    read_row_conflicts_core_0: 16741
+    read_row_hits_0: 13983
+    write_queue_len_avg_0: 3.02115774
+    read_row_conflicts_0: 16741
+    write_row_misses_0: 277
+    write_row_conflicts_0: 3800
+    read_queue_len_0: 2322820
+    write_row_hits_0: 23
+    read_row_hits_core_0: 13983
+    read_row_misses_core_0: 2664
+    num_read_reqs_0: 33394
+    Scheduler:
+      impl: FRFCFS
+    RefreshManager:
+      impl: AllBank
+
+
+    RowPolicy:
+      impl: ClosedRowPolicy
+      num_close_reqs: 1263
+    ControllerPlugin:
+      impl: TraceRecorder
+
+
+
+  Controller:
+    impl: Generic
+    id: Channel 1
+    read_queue_len_avg_1: 4.85045004
+    priority_queue_len_1: 19159
+    write_queue_len_1: 1532207
+    num_write_reqs_1: 4179
+    row_hits_1: 14079
+    row_misses_1: 2931
+    avg_read_latency_1: 114.115936
+    queue_len_avg_1: 8.07191849
+    read_queue_len_1: 2335836
+    read_row_misses_1: 2644
+    priority_queue_len_avg_1: 0.0397843719
+    read_row_hits_1: 14042
+    queue_len_1: 3887202
+    read_row_conflicts_1: 16767
+    num_read_reqs_1: 33458
+    num_other_reqs_1: 0
+    row_conflicts_1: 20620
+    write_row_hits_1: 37
+    write_queue_len_avg_1: 3.18168449
+    write_row_misses_1: 287
+    write_row_conflicts_1: 3853
+    read_row_hits_core_0: 14042
+    read_row_misses_core_0: 2644
+    read_latency_1: 3818091
+    read_row_conflicts_core_0: 16767
+    Scheduler:
+      impl: FRFCFS
+    RefreshManager:
+      impl: AllBank
+
+
+    RowPolicy:
+      impl: ClosedRowPolicy
+      num_close_reqs: 1225
+    ControllerPlugin:
+      impl: TraceRecorder
+
+
+
