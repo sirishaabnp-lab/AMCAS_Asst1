@@ -1,0 +1,106 @@
+=== Part B, Task 4: hand-check CACTI's bitline delay against 0.38 R C L^2 ===
+Central question: "Take CACTI's bitline delay for your Task 1 winner and
+hand-check it against 0.38 R C L^2 from Lecture 4. Report the discrepancy
+and name one effect CACTI models that your hand calculation does not."
+
+--- Inputs ---
+Task 1 winner: 2MB SRAM L2, 45nm, ED2P objective, Ndwl=4/Ndbl=2/Nspd=1/
+Ndcm=1/Ndsam_L1=8/Ndsam_L2=1, UCA bank count 4, block 64B, assoc 8.
+CACTI's own reported data-array Bitline delay: 0.406901 ns
+(~/asst1/Part_B_CACTI/results/cache_task1_results.txt, "Time Components").
+
+Lecture 4 (AMCAS_Lecture04_Array_Organization.pdf, slide 8): distributed-RC
+Elmore delay for a wire, t_50% = 0.38 * R_sh * C_w * L^2. Slide 10 gives a
+worked bitline-capacitance value of ~0.35 fF/cell but no resistance value
+and no worked full-delay example -- so R, C, L here are pulled from CACTI's
+own 45nm technology model for OUR Task 1 winner, not the lecture's toy
+numbers, to keep the comparison apples-to-apples with what CACTI actually
+computed.
+
+--- L: rows per bitline, derived from CACTI's own subarray-sizing code ---
+CACTI computes (parameter.cc, DynamicParameter::calc_subarr_rc, ~line 1935,
+the non-tag/non-3D branch):
+    num_r_subarray = ceil(capacity_per_die / (nbanks*block_sz*assoc*Ndbl*Nspd))
+For our Task 1 winner: 2,097,152 / (4 * 64 * 8 * 2 * 1) = 512 rows.
+(Nicely, this lands exactly on the lecture's own "512 cells per bitline has
+been the industry answer for about twenty years" figure -- slide 10.)
+
+--- R, C: CACTI's own 45nm local-wire parameters ---
+Extracted by temporarily enabling CACTI's built-in (but commented-out)
+debug dump `print_g_tp()` (main.cc:261) for one run of our exact Task 1
+cache.cfg, then reverting the change (confirmed via diff against a backup
+-- CACTI's source is unmodified after this investigation):
+    g_tp.sram.b_h        = 0.657 um       (SRAM cell height == cell.h,
+                                            since our cfg has 1 RW port and
+                                            no extra per-port pitch applies)
+    g_tp.wire_local.R_per_um = 4.20238 ohm/um
+    g_tp.wire_local.C_per_um = 2.58017e-16 F/um
+These match exactly what mat.cc/subarray.cc use to build the bitline's wire
+resistance and capacitance per row (r_b_metal = cell.h * R_per_um; C_b_metal
+= cell.h * C_per_um -- subarray.cc:133, mat.cc:1110-1112).
+
+r_row = cell.h * R_per_um = 0.657 * 4.20238 = 2.761 ohm/row
+c_row = cell.h * C_per_um = 0.657 * 2.58017e-16 = 0.1695 fF/row
+R_total (wire only) = r_row * L = 1413.6 ohm
+C_total (wire only) = c_row * L = 86.79 fF
+
+--- Hand calculation ---
+t_50% = 0.38 * r_row * c_row * L^2
+      = 0.38 * 2.761 ohm * 0.1695 fF * 512^2
+      = 0.0466 ns
+
+--- Comparison ---
+CACTI reported:   0.406901 ns
+Hand calculation: 0.0466 ns
+Ratio: CACTI is 8.73x the wire-only hand estimate (a ~760% discrepancy).
+
+--- Why: effects CACTI models that the hand calculation does not ---
+Tracing CACTI's own bitline-delay code (mat.cc, ~line 1219-1268) shows it
+computes something considerably richer than a pure wire Elmore delay:
+
+  tau = (R_cell_pull_down + R_cell_acc) * (C_bl + C_drain_sense_amp_iso +
+        C_sense_amp_latch + C_drain_sense_amp_mux) + R_bl * C_bl/2 +
+        R_sense_amp_iso * (...)
+  tstep = tau * ln(V_b_pre / (V_b_pre - V_b_sense))
+  delay_bitline = f(tstep, wordline rise time)     [sqrt-ramp or linear,
+                                                     mat.cc:1259-1268]
+
+Three concrete effects the lecture's 0.38 R C L^2 (a pure-wire formula --
+"in a large array, the wire is the circuit," slide 7) leaves out entirely:
+
+1. Device resistance in series with the wire. R_cell_acc and
+   R_cell_pull_down are the SRAM cell's own access-transistor and
+   cross-coupled-inverter pull-down on-resistances (from g_tp.sram_cell.
+   R_nch_on = 737.8 ohm, R_pch_on = 1778.1 ohm, scaled to the cell's actual,
+   minimum-sized access-transistor width g_tp.sram.cell_a_w = 0.059 um).
+   For a narrow, minimum-width access device this resistance is
+   comparable to or larger than our entire computed wire resistance
+   (1413.6 ohm) -- it isn't a second-order correction, it's likely the
+   single largest term in tau, and the lecture's formula has no place for
+   it at all.
+
+2. Per-row drain-junction capacitance. CACTI's C_bl = num_rows *
+   (C_b_row_drain_C + C_b_metal), not just the wire term C_b_metal --
+   C_b_row_drain_C is the access transistor's own drain diffusion
+   capacitance (from g_tp.sram_cell.C_junc, C_junc_sidewall), added on top
+   of the wire capacitance for every one of the 512 rows. Our hand
+   calculation used only the wire term.
+
+3. The target isn't a fixed 50% swing on a step input. CACTI's tstep is
+   the RC time to reach the SPECIFIC sense-amplifier trigger voltage
+   V_b_sense (a device/circuit-specific threshold, not "50% of full
+   swing"), and it is further corrected for the WORDLINE's own finite
+   rise time (the access transistor doesn't turn on instantaneously --
+   it's driven by a wordline that is itself an RC-delayed ramp, not an
+   ideal step). The lecture's formula assumes an ideal step input and an
+   arbitrary fixed threshold; CACTI's model captures the actual switching
+   trajectory of a real driven transistor.
+
+Any one of these three would already explain a multi-x gap between a
+wire-only Elmore estimate and CACTI's full circuit-level number; together
+they account for why CACTI's reported 0.407 ns is nearly 9x our 0.047 ns
+wire-only hand-check. The lecture's own framing anticipates this: task 4
+"is the one that matters" precisely because it's the check that reveals a
+tool's number is not "the wire" -- it's the wire AND the transistors AND
+the sensing circuit AND the actual driving waveform, and a hand-check that
+only understands one of those parts should not expect to match.
